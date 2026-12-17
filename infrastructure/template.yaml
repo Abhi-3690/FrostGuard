@@ -1,0 +1,56 @@
+
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+
+Description: FrostGuard - Intelligent Winter Safety Platform
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        APP_NAME: FrostGuard
+        WORKERS_TABLE: !Ref WorkersTable
+
+Resources:
+
+  FrostGuardApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: prod
+
+  FrostGuardApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: FrostGuardApi
+      CodeUri: ../backend/
+      Handler: app.handlers.api_handler.lambda_handler
+      Events:
+        HealthEndpoint:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FrostGuardApi
+            Path: /health
+            Method: GET
+
+  WorkersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: FrostGuard-Workers
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: worker_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: worker_id
+          KeyType: HASH
+
+Outputs:
+  ApiUrl:
+    Description: FrostGuard API endpoint
+    Value: !Sub "https://${FrostGuardApi}.execute-api.${AWS::Region}.amazonaws.com/prod/"
+
+  WorkersTableName:
+    Value: !Ref WorkersTable
